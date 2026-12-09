@@ -69,8 +69,15 @@ parser.add_argument("--real-time", action="store_true", default=False, help="Run
 
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
+if not any("--headless" in action.option_strings for action in parser._actions):
+    parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
+if not any("--enable_cameras" in action.option_strings for action in parser._actions):
+    parser.add_argument("--enable_cameras", action="store_true", default=False, help="Enable cameras when headless.")
 # parse the arguments
 args_cli, hydra_args = parser.parse_known_args()
+if not getattr(args_cli, "headless", False) and getattr(args_cli, "visualizer", None) is None:
+    if hasattr(args_cli, "visualizer"):
+        args_cli.visualizer = ["kit"]
 # always enable cameras to record video
 if args_cli.video:
     args_cli.enable_cameras = True
@@ -120,7 +127,20 @@ from isaaclab_rl.skrl import SkrlVecEnvWrapper
 
 import isaaclab_tasks  # noqa: F401
 from isaaclab_tasks.utils import get_checkpoint_path
-from isaaclab_tasks.utils.hydra import hydra_task_config
+try:
+    from isaaclab_tasks.utils.hydra import hydra_task_config
+except ImportError:
+    from isaaclab_tasks.utils import resolve_task_config
+
+    def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
+        def decorator(func):
+            def wrapper(*args, **kwargs):
+                env_cfg, agent_cfg = resolve_task_config(task_name, agent_cfg_entry_point)
+                return func(env_cfg, agent_cfg, *args, **kwargs)
+
+            return wrapper
+
+        return decorator
 
 import openarm.tasks  # noqa: F401
 
@@ -140,7 +160,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
     """Play with skrl agent."""
     # grab task name for checkpoint path
     task_name = args_cli.task.split(":")[-1]
-    train_task_name = task_name.replace("-Play", "")
+    train_task_name = task_name.replace("-Play", "").replace("_PLAY", "")
 
     # override configurations with non-hydra CLI arguments
     env_cfg.scene.num_envs = args_cli.num_envs if args_cli.num_envs is not None else env_cfg.scene.num_envs
@@ -220,6 +240,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
     # set agent to evaluation mode (if supported by the agent class)
     if hasattr(runner.agent, "set_running_mode"):
         runner.agent.set_running_mode("eval")
+    elif hasattr(runner.agent, "enable_training_mode"):
+        runner.agent.enable_training_mode(False, apply_to_models=True)
 
     # reset environment
     obs, _ = env.reset()
@@ -251,16 +273,19 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                     if hasattr(isaac_env, "unwrapped"):
                         isaac_env = isaac_env.unwrapped
                         
+                    def _as_torch(x):
+                        return x.torch if hasattr(x, "torch") else x
+
                     if hasattr(isaac_env, "reset_buf"):
-                        reset_envs = isaac_env.reset_buf
+                        reset_envs = _as_torch(isaac_env.reset_buf)
                         has_dropped_left[reset_envs] = False
                         has_dropped_right[reset_envs] = False
                     
-                    left_obj_pos = isaac_env.scene["object_left"].data.root_pos_w
-                    right_obj_pos = isaac_env.scene["object_right"].data.root_pos_w
+                    left_obj_pos = _as_torch(isaac_env.scene["object_left"].data.root_pos_w)
+                    right_obj_pos = _as_torch(isaac_env.scene["object_right"].data.root_pos_w)
                     
-                    left_target_pose = isaac_env.command_manager.get_command("left_object_pose")
-                    right_target_pose = isaac_env.command_manager.get_command("right_object_pose")
+                    left_target_pose = _as_torch(isaac_env.command_manager.get_command("left_object_pose"))
+                    right_target_pose = _as_torch(isaac_env.command_manager.get_command("right_object_pose"))
                     left_target_pos = left_target_pose[:, :3]
                     right_target_pos = right_target_pose[:, :3]
                     
@@ -276,12 +301,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                         j_ids = term._joint_ids if hasattr(term, "_joint_ids") else term.joint_ids
                         
                         # IsaacLab 로봇 객체에서 기본 각도를 가져옵니다. (에러 발생했던 부분 완벽 수정!)
-                        default_pos = robot.data.default_joint_pos[:, j_ids]
+                        default_pos = _as_torch(robot.data.default_joint_pos)[:, j_ids]
                         
                         # 스케일은 config에 정의된 0.5로 고정
                         scale = 0.5
                         
-                        current_pos = robot.data.joint_pos[:, j_ids]
+                        current_pos = _as_torch(robot.data.joint_pos)[:, j_ids]
                         return (current_pos - default_pos) / scale
                     
                     # --- 왼쪽 팔 로직 ---

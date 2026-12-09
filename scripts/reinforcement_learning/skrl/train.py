@@ -66,8 +66,15 @@ parser.add_argument(
 
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
+if not any("--headless" in action.option_strings for action in parser._actions):
+    parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
+if not any("--enable_cameras" in action.option_strings for action in parser._actions):
+    parser.add_argument("--enable_cameras", action="store_true", default=False, help="Enable cameras when headless.")
 # parse the arguments
 args_cli, hydra_args = parser.parse_known_args()
+if not getattr(args_cli, "headless", False) and getattr(args_cli, "visualizer", None) is None:
+    if hasattr(args_cli, "visualizer"):
+        args_cli.visualizer = ["kit"]
 # always enable cameras to record video
 if args_cli.video:
     args_cli.enable_cameras = True
@@ -118,7 +125,20 @@ from isaaclab.utils.io import dump_yaml
 from isaaclab_rl.skrl import SkrlVecEnvWrapper
 
 import isaaclab_tasks  # noqa: F401
-from isaaclab_tasks.utils.hydra import hydra_task_config
+try:
+    from isaaclab_tasks.utils.hydra import hydra_task_config
+except ImportError:
+    from isaaclab_tasks.utils import resolve_task_config
+
+    def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
+        def decorator(func):
+            def wrapper(*args, **kwargs):
+                env_cfg, agent_cfg = resolve_task_config(task_name, agent_cfg_entry_point)
+                return func(env_cfg, agent_cfg, *args, **kwargs)
+
+            return wrapper
+
+        return decorator
 
 import openarm.tasks  # noqa: F401
 
@@ -227,6 +247,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
     # run training
     runner.run()
+
+    total_timesteps = agent_cfg["trainer"]["timesteps"]
+    ckpt_dir = os.path.join(log_dir, "checkpoints")
+    os.makedirs(ckpt_dir, exist_ok=True)
+    if not os.listdir(ckpt_dir):
+        runner.agent.write_checkpoint(timestep=total_timesteps, timesteps=total_timesteps)
 
     # close the simulator
     env.close()

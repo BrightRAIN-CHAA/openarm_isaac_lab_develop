@@ -69,8 +69,15 @@ parser.add_argument("--real-time", action="store_true", default=False, help="Run
 
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
+if not any("--headless" in action.option_strings for action in parser._actions):
+    parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
+if not any("--enable_cameras" in action.option_strings for action in parser._actions):
+    parser.add_argument("--enable_cameras", action="store_true", default=False, help="Enable cameras when headless.")
 # parse the arguments
 args_cli, hydra_args = parser.parse_known_args()
+if not getattr(args_cli, "headless", False) and getattr(args_cli, "visualizer", None) is None:
+    if hasattr(args_cli, "visualizer"):
+        args_cli.visualizer = ["kit"]
 # always enable cameras to record video
 if args_cli.video:
     args_cli.enable_cameras = True
@@ -120,7 +127,20 @@ from isaaclab_rl.skrl import SkrlVecEnvWrapper
 
 import isaaclab_tasks  # noqa: F401
 from isaaclab_tasks.utils import get_checkpoint_path
-from isaaclab_tasks.utils.hydra import hydra_task_config
+try:
+    from isaaclab_tasks.utils.hydra import hydra_task_config
+except ImportError:
+    from isaaclab_tasks.utils import resolve_task_config
+
+    def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
+        def decorator(func):
+            def wrapper(*args, **kwargs):
+                env_cfg, agent_cfg = resolve_task_config(task_name, agent_cfg_entry_point)
+                return func(env_cfg, agent_cfg, *args, **kwargs)
+
+            return wrapper
+
+        return decorator
 
 import openarm.tasks  # noqa: F401
 
@@ -140,7 +160,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
     """Play with skrl agent."""
     # grab task name for checkpoint path
     task_name = args_cli.task.split(":")[-1]
-    train_task_name = task_name.replace("-Play", "")
+    train_task_name = task_name.replace("-Play", "").replace("_PLAY", "")
 
     # override configurations with non-hydra CLI arguments
     env_cfg.scene.num_envs = args_cli.num_envs if args_cli.num_envs is not None else env_cfg.scene.num_envs
@@ -220,6 +240,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
     # set agent to evaluation mode (if supported by the agent class)
     if hasattr(runner.agent, "set_running_mode"):
         runner.agent.set_running_mode("eval")
+    elif hasattr(runner.agent, "enable_training_mode"):
+        runner.agent.enable_training_mode(False, apply_to_models=True)
 
     # reset environment
     obs, _ = env.reset()

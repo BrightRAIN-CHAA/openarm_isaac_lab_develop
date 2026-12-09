@@ -121,6 +121,7 @@ from isaaclab.envs import (
     multi_agent_to_single_agent,
 )
 from isaaclab.utils.dict import print_dict
+from isaaclab.utils.math import combine_frame_transforms
 from isaaclab_rl.utils.pretrained_checkpoint import get_published_pretrained_checkpoint
 
 from isaaclab_rl.skrl import SkrlVecEnvWrapper
@@ -286,8 +287,16 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, expe
                     
                     left_target_pose = _as_torch(isaac_env.command_manager.get_command("left_object_pose"))
                     right_target_pose = _as_torch(isaac_env.command_manager.get_command("right_object_pose"))
-                    left_target_pos = left_target_pose[:, :3]
-                    right_target_pos = right_target_pose[:, :3]
+                    # command는 로봇 base 좌표계 -> 물체 위치(월드 좌표)와 비교하려면 월드 좌표로 변환
+                    robot_data = isaac_env.scene["robot"].data
+                    robot_root_pos_w = _as_torch(robot_data.root_pos_w)
+                    robot_root_quat_w = _as_torch(robot_data.root_quat_w)
+                    left_target_pos, _ = combine_frame_transforms(
+                        robot_root_pos_w, robot_root_quat_w, left_target_pose[:, :3]
+                    )
+                    right_target_pos, _ = combine_frame_transforms(
+                        robot_root_pos_w, robot_root_quat_w, right_target_pose[:, :3]
+                    )
                     
                     left_dist = torch.norm(left_obj_pos - left_target_pos, dim=-1)
                     right_dist = torch.norm(right_obj_pos - right_target_pos, dim=-1)

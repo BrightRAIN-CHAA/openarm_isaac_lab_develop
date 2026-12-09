@@ -32,6 +32,10 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
 
+def _as_torch(x):
+    return x.torch if hasattr(x, "torch") else x
+
+
 def object_reached_goal(
     env: ManagerBasedRLEnv,
     command_name: str,
@@ -52,12 +56,14 @@ def object_reached_goal(
     # extract the used quantities (to enable type-hinting)
     robot: Articulation = env.scene[robot_cfg.name]
     object: RigidObject = env.scene[object_cfg.name]
-    command = env.command_manager.get_command(command_name)
+    command = _as_torch(env.command_manager.get_command(command_name))
     # compute the desired position in the world frame
     des_pos_b = command[:, :3]
-    des_pos_w, _ = combine_frame_transforms(robot.data.root_pos_w, robot.data.root_quat_w, des_pos_b)
+    des_pos_w, _ = combine_frame_transforms(
+        _as_torch(robot.data.root_pos_w), _as_torch(robot.data.root_quat_w), des_pos_b
+    )
     # distance of the end-effector to the object: (num_envs,)
-    distance = torch.norm(des_pos_w - object.data.root_pos_w[:, :3], dim=1)
+    distance = torch.norm(des_pos_w - _as_torch(object.data.root_pos_w)[:, :3], dim=1)
 
     # rewarded if the object is lifted above the threshold
     return distance < threshold
@@ -70,7 +76,7 @@ def object_lifted_above_target(
 ) -> torch.Tensor:
     """Terminate when the object reaches the target height above its reset position."""
     object: RigidObject = env.scene[object_cfg.name]
-    object_pos_w = object.data.root_pos_w[:, 0:3]
+    object_pos_w = _as_torch(object.data.root_pos_w)[:, 0:3]
 
     if hasattr(env, "_object_initial_pos") and object_cfg.name in env._object_initial_pos:
         initial_z = env._object_initial_pos[object_cfg.name][:, 2]

@@ -26,6 +26,10 @@ if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
 
+def _as_torch(x):
+    return x.torch if hasattr(x, "torch") else x
+
+
 def object_position_in_robot_root_frame(
     env: ManagerBasedRLEnv,
     object_cfg: SceneEntityCfg,
@@ -34,7 +38,12 @@ def object_position_in_robot_root_frame(
     """The position of the object in the robot's root frame."""
     robot: Articulation = env.scene[robot_cfg.name]
     object: RigidObject = env.scene[object_cfg.name]
-    object_pos_w = object.data.root_pos_w[:, :3]
-    object_quat_w = object.data.root_quat_w[:, :4]
-    object_pos_b, _ = subtract_frame_transforms(robot.data.root_pos_w, robot.data.root_quat_w, object_pos_w, object_quat_w)
+    object_pos_w = _as_torch(object.data.root_pos_w)[:, :3]
+    object_quat_w = _as_torch(object.data.root_quat_w)[:, :4]
+    object_pos_b, _ = subtract_frame_transforms(
+        _as_torch(robot.data.root_pos_w),
+        _as_torch(robot.data.root_quat_w),
+        object_pos_w,
+        object_quat_w,
+    )
     return object_pos_b

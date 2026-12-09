@@ -26,6 +26,10 @@ from isaaclab.utils.math import combine_frame_transforms
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
+
+def _as_torch(x):
+    return x.torch if hasattr(x, "torch") else x
+
 def object_ee_distance(
     env: ManagerBasedRLEnv,
     std: float,
@@ -62,7 +66,7 @@ def object_lifted_gate(
 ) -> torch.Tensor:
     """Return 1 when the object is lifted above reset height."""
     object: RigidObject = env.scene[object_cfg.name]
-    object_pos_w = object.data.root_pos_w[:, 0:3]
+    object_pos_w = _as_torch(object.data.root_pos_w)[:, 0:3]
     initial_pos = _object_initial_pos(env, object_pos_w, object_cfg)
     return (object_pos_w[:, 2] >= initial_pos[:, 2] + minimal_lift_height).float()
 
@@ -78,10 +82,14 @@ def object_goal_distance(
     robot: Articulation = env.scene[robot_cfg.name]
     object: RigidObject = env.scene[object_cfg.name]
 
-    object_pos_w = object.data.root_pos_w[:, 0:3]
+    object_pos_w = _as_torch(object.data.root_pos_w)[:, 0:3]
     initial_pos = _object_initial_pos(env, object_pos_w, object_cfg)
-    command = env.command_manager.get_command(command_name)
-    des_pos_w, _ = combine_frame_transforms(robot.data.root_pos_w, robot.data.root_quat_w, command[:, :3])
+    command = _as_torch(env.command_manager.get_command(command_name))
+    des_pos_w, _ = combine_frame_transforms(
+        _as_torch(robot.data.root_pos_w),
+        _as_torch(robot.data.root_quat_w),
+        command[:, :3],
+    )
 
     distance = torch.norm(des_pos_w - object_pos_w, dim=1)
     goal_reward = 1.0 - torch.tanh(distance / std)
@@ -117,15 +125,17 @@ def _contact_force_magnitudes(env: ManagerBasedRLEnv, sensor_name: str) -> torch
         return torch.zeros(env.num_envs, 0, device=env.device)
 
     force_matrix_w = getattr(sensor.data, "force_matrix_w", None)
+    if force_matrix_w is None:
+        force_matrix_w = getattr(sensor.data, "normal_force_matrix_w", None)
     if force_matrix_w is not None:
         # Shape: (num_envs, num_sensor_bodies, num_filtered_bodies, 3).
-        force_mag = torch.norm(force_matrix_w, dim=-1)
+        force_mag = torch.norm(_as_torch(force_matrix_w), dim=-1)
         if force_mag.ndim > 2:
             force_mag = torch.max(force_mag, dim=-1).values
         return force_mag
 
     # Fallback for unfiltered sensors. Shape: (num_envs, num_sensor_bodies, 3).
-    return torch.norm(sensor.data.net_forces_w, dim=-1)
+    return torch.norm(_as_torch(sensor.data.net_forces_w), dim=-1)
 
 
 def _max_contact_force(env: ManagerBasedRLEnv, sensor_names: tuple[str, ...]) -> torch.Tensor:
@@ -148,9 +158,9 @@ def _ee_object_distance(
 ) -> torch.Tensor:
     object: RigidObject = env.scene[object_cfg.name]
     ee_frame: FrameTransformer = env.scene[ee_frame_cfg.name]
-    object_pos_w = object.data.root_pos_w[:, 0:3]
+    object_pos_w = _as_torch(object.data.root_pos_w)[:, 0:3]
     frame_idx = ee_frame_cfg.body_ids[0]
-    ee_pos_w = ee_frame.data.target_pos_w[:, frame_idx, :]
+    ee_pos_w = _as_torch(ee_frame.data.target_pos_w)[:, frame_idx, :]
     return torch.norm(object_pos_w - ee_pos_w, dim=1)
 
 def _object_initial_pos(

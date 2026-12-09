@@ -11,6 +11,10 @@ import torch
 from isaaclab.envs import ManagerBasedRLEnv
 
 
+def _as_torch(x):
+    return x.torch if hasattr(x, "torch") else x
+
+
 class BimanualLiftIPPOEnv(ManagerBasedRLEnv):
     """Thin multi-agent adapter over the manager-based bimanual lift task.
 
@@ -151,11 +155,12 @@ class BimanualLiftIPPOEnv(ManagerBasedRLEnv):
         term_names = getattr(self.reward_manager, "_term_names", [])
         step_reward = getattr(self.reward_manager, "_step_reward", None)
         if step_reward is None:
-            fallback_reward = fallback_reward.view(self.num_envs, -1)
+            fallback_reward = _as_torch(fallback_reward).view(self.num_envs, -1)
             if fallback_reward.shape[1] != 1:
                 fallback_reward = torch.sum(fallback_reward, dim=1, keepdim=True)
             return {agent: fallback_reward for agent in self.possible_agents}
 
+        step_reward = _as_torch(step_reward)
         rewards = {}
         for agent, agent_terms in self._AGENT_REWARD_TERMS.items():
             agent_reward = torch.zeros(self.num_envs, device=self.device)
@@ -170,7 +175,7 @@ class BimanualLiftIPPOEnv(ManagerBasedRLEnv):
         return rewards
 
     def _agent_dones(self, done: torch.Tensor) -> dict[str, torch.Tensor]:
-        done = done.view(self.num_envs, -1)
+        done = _as_torch(done).view(self.num_envs, -1)
         if done.shape[1] != 1:
             done = torch.any(done, dim=1, keepdim=True)
         return {agent: done for agent in self.possible_agents}

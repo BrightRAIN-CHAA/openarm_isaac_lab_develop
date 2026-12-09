@@ -30,7 +30,11 @@ from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
-from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
+from openarm.tasks.manager_based.openarm_manipulation import quat_from_wxyz
+try:
+    from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+except ImportError:
+    from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 
 from . import mdp
 
@@ -58,7 +62,7 @@ class ReachSceneCfg(InteractiveSceneCfg):
             usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/Mounts/SeattleLabTable/table_instanceable.usd",
         ),
         init_state=AssetBaseCfg.InitialStateCfg(
-            pos=(0.55, 0.0, 0.0), rot=(0.70711, 0.0, 0.0, 0.70711)
+            pos=(0.55, 0.0, 0.0), rot=quat_from_wxyz(0.70711, 0.0, 0.0, 0.70711)
         ),
     )
 

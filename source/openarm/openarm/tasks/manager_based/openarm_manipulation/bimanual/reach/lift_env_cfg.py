@@ -35,11 +35,15 @@ from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
-from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
+try:
+    from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+except ImportError:
+    from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
 from isaaclab.sensors.frame_transformer.frame_transformer_cfg import FrameTransformerCfg
 from isaaclab.sim.spawners.from_files.from_files_cfg import GroundPlaneCfg, UsdFileCfg
-from source.openarm.openarm.tasks.manager_based.openarm_manipulation.assets.table_cfg import TABLE_USD_PATH #table usd adress
-from source.openarm.openarm.tasks.manager_based.openarm_manipulation.assets.container_cfg import CONTAINER_USD_PATH
+from openarm.tasks.manager_based.openarm_manipulation import quat_from_wxyz
+from openarm.tasks.manager_based.openarm_manipulation.assets.table_cfg import TABLE_USD_PATH #table usd adress
+from openarm.tasks.manager_based.openarm_manipulation.assets.container_cfg import CONTAINER_USD_PATH
 
 from isaaclab.managers import SceneEntityCfg
 from . import mdp
@@ -72,7 +76,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         prim_path="{ENV_REGEX_NS}/Table",
         init_state=AssetBaseCfg.InitialStateCfg(
             pos=[0.43, 0, 0], 
-            rot=[0.707, 0, 0, -0.707]
+            rot=quat_from_wxyz(0.7071068, 0.0, 0.0, -0.7071068),
         ),
         spawn=UsdFileCfg(
             usd_path = TABLE_USD_PATH,
@@ -85,7 +89,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         prim_path="{ENV_REGEX_NS}/Container",
         init_state=AssetBaseCfg.InitialStateCfg(
             pos=[0.15, 0.0, 0.32],
-            rot=[0.707, 0, 0, -0.707]
+            rot=quat_from_wxyz(0.7071068, 0.0, 0.0, -0.7071068),
         ),
         spawn=UsdFileCfg(
             usd_path=CONTAINER_USD_PATH,
@@ -538,7 +542,17 @@ class LiftEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.dt = 0.01  # 100Hz
         self.sim.render_interval = self.decimation
 
-        self.sim.physx.bounce_threshold_velocity = 0.01
-        self.sim.physx.gpu_found_lost_aggregate_pairs_capacity = 1024 * 1024 * 8
-        self.sim.physx.gpu_total_aggregate_pairs_capacity = 64 * 1024
-        self.sim.physx.friction_correlation_distance = 0.00625
+        if hasattr(self.sim, "physx"):
+            self.sim.physx.bounce_threshold_velocity = 0.01
+            self.sim.physx.gpu_found_lost_aggregate_pairs_capacity = 1024 * 1024 * 8
+            self.sim.physx.gpu_total_aggregate_pairs_capacity = 64 * 1024
+            self.sim.physx.friction_correlation_distance = 0.00625
+        else:
+            from isaaclab_physx.physics import PhysxCfg
+
+            self.sim.physics = PhysxCfg(
+                bounce_threshold_velocity=0.01,
+                gpu_found_lost_aggregate_pairs_capacity=1024 * 1024 * 8,
+                gpu_total_aggregate_pairs_capacity=64 * 1024,
+                friction_correlation_distance=0.00625,
+            )

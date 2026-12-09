@@ -18,7 +18,7 @@ from . import agents
 
 gym.register(
     id="Lift",
-    entry_point="source.openarm.openarm.tasks.manager_based.openarm_manipulation.bimanual.reach.lift_env:BimanualLiftIPPOEnv",
+    entry_point="openarm.tasks.manager_based.openarm_manipulation.bimanual.reach.lift_env:BimanualLiftIPPOEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.joint_pos_env_cfg:OpenArmCubeLiftEnvCfg",
@@ -31,7 +31,7 @@ gym.register(
 
 gym.register(
     id="Lift_PLAY",
-    entry_point="source.openarm.openarm.tasks.manager_based.openarm_manipulation.bimanual.reach.lift_env:BimanualLiftIPPOEnv",
+    entry_point="openarm.tasks.manager_based.openarm_manipulation.bimanual.reach.lift_env:BimanualLiftIPPOEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.joint_pos_env_cfg:OpenArmCubeLiftEnvCfg_PLAY",

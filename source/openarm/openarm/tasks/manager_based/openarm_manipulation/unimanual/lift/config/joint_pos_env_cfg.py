@@ -32,7 +32,8 @@ import math
 # Pre-defined configs
 ##
 from isaaclab.markers.config import FRAME_MARKER_CFG  # isort: skip
-from source.openarm.openarm.tasks.manager_based.openarm_manipulation.assets.openarm_unimanual import (
+from openarm.tasks.manager_based.openarm_manipulation import quat_from_wxyz
+from openarm.tasks.manager_based.openarm_manipulation.assets.openarm_unimanual import (
     OPEN_ARM_CFG,
 )
 
@@ -71,7 +72,7 @@ class OpenArmCubeLiftEnvCfg(LiftEnvCfg):
         self.scene.object = RigidObjectCfg(
             prim_path="{ENV_REGEX_NS}/Object",
             init_state=RigidObjectCfg.InitialStateCfg(
-                pos=[0.4, 0, 0.055], rot=[1, 0, 0, 0]
+                pos=[0.4, 0, 0.055], rot=quat_from_wxyz(1.0, 0.0, 0.0, 0.0)
             ),
             spawn=UsdFileCfg(
                 usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/Blocks/DexCube/dex_cube_instanceable.usd",

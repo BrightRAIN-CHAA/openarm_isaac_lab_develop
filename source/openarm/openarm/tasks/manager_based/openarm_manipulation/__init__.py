@@ -13,5 +13,13 @@
 # limitations under the License.
 
 import os
+from isaaclab.assets import AssetBaseCfg
 from .assets import *  # noqa
 OPENARM_ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+_ISAACLAB_QUAT_IS_XYZW = AssetBaseCfg.InitialStateCfg().rot[3] == 1.0
+
+
+def quat_from_wxyz(w: float, x: float, y: float, z: float) -> tuple[float, float, float, float]:
+    """Convert a (w, x, y, z) quaternion to the active Isaac Lab quaternion convention."""
+    return (x, y, z, w) if _ISAACLAB_QUAT_IS_XYZW else (w, x, y, z)

@@ -23,7 +23,8 @@ from ..lift_env_cfg import (
     LiftEnvCfg,
 )
 
-from source.openarm.openarm.tasks.manager_based.openarm_manipulation.assets.openarm_bimanual import (
+from openarm.tasks.manager_based.openarm_manipulation import quat_from_wxyz
+from openarm.tasks.manager_based.openarm_manipulation.assets.openarm_bimanual import (
     OPEN_ARM_HIGH_PD_CFG,
 )
 from isaaclab.assets.articulation import ArticulationCfg
@@ -148,7 +149,7 @@ class OpenArmCubeLiftEnvCfg(LiftEnvCfg):
         self.scene.object_left = RigidObjectCfg(
             prim_path="{ENV_REGEX_NS}/ObjectLeft",
             init_state=RigidObjectCfg.InitialStateCfg(
-                pos=[0, 0, 0.3482], rot=[1, 0, 0, 0]
+                pos=[0, 0, 0.3482], rot=quat_from_wxyz(1.0, 0.0, 0.0, 0.0)
             ),
             spawn=UsdFileCfg(
                 usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/Blocks/DexCube/dex_cube_instanceable.usd",
@@ -168,7 +169,7 @@ class OpenArmCubeLiftEnvCfg(LiftEnvCfg):
         self.scene.object_right = RigidObjectCfg(
             prim_path="{ENV_REGEX_NS}/ObjectRight",
             init_state=RigidObjectCfg.InitialStateCfg(
-                pos=[0, 0, 0.3482], rot=[1, 0, 0, 0]
+                pos=[0, 0, 0.3482], rot=quat_from_wxyz(1.0, 0.0, 0.0, 0.0)
             ),
             spawn=UsdFileCfg(
                 usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/Blocks/DexCube/dex_cube_instanceable.usd",
